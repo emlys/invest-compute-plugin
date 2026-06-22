@@ -29,7 +29,7 @@ MODEL_SPEC = spec.ModelSpec(
     userguide='',
     input_field_order=[[
         'workspace_dir', 'datastack_path_1', 'datastack_path_2', 'datastack_path_3',
-        'api_key', 'json_credentials_path']],
+        'credentials_file']],
     inputs=[
         spec.WORKSPACE,
         spec.FileInput(
@@ -56,17 +56,9 @@ MODEL_SPEC = spec.ModelSpec(
                 'that references the input data, or a tar.gz datastack archive that contains '
                 'all the input data.')
         ),
-        spec.StringInput(
-            id='api_key',
-            name='invest-compute API key',
-            about=(
-                'invest-compute API key. You may request this from the NatCap '
-                'software team. This key is needed for the plugin to authenticate '
-                'to the invest-compute server in order to execute an invest model.')
-        ),
         spec.FileInput(
-            id='json_credentials_path',
-            name='service account JSON key',
+            id='credentials_file',
+            name='credentials_file',
             about=(
                 'Path to a Google Cloud service account JSON key file. You may '
                 'request this from the NatCap software team. This key is needed '
@@ -215,7 +207,10 @@ def execute(args):
         outputs=MODEL_SPEC.outputs,
         workspace_dir=args['workspace_dir'])
 
-    storage_client = storage.Client.from_service_account_json(args['json_credentials_path'])
+    with open(args['credentials_file']) as f:
+        credentials = json.load(f)
+
+    storage_client = storage.Client.from_service_account_json(credentials['service_account_json'])
 
     with ThreadPoolExecutor(max_workers=3) as pool:
         for i in range(1, 4):
@@ -228,7 +223,7 @@ def execute(args):
                     client=storage_client)
                 job_id = launch_datastack_run(
                     datastack_url=datastack_url,
-                    api_key=args["api_key"])
+                    api_key=credentials["api_key"])
                 pool.submit(
                     download_results_when_complete,
                     job_id=job_id,
